@@ -120,10 +120,7 @@ class QueryableTest {
             null,                           // priority
             null,                           // express
             null,                           // payload
-            -1,                             // encodingSel (absent)
-            null,                           // encoding00
-            null,                           // encoding01
-            null,                           // encoding1
+            false, 0, 0, null, null,        // no encoding
             null,                           // attachment
             replyCallbackOf { reply = it },
             {},                             // onClose

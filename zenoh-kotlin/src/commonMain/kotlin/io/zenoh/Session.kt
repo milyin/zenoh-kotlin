@@ -22,32 +22,22 @@ import io.zenoh.exceptions.zCallUnit
 import io.zenoh.handlers.Callback
 import io.zenoh.handlers.ChannelHandler
 import io.zenoh.handlers.Handler
-import io.zenoh.jni.config.Config as JniConfig
-import io.zenoh.jni.config.ZenohId as JniZenohId
-import io.zenoh.jni.keyexpr.KeyExpr as JniKeyExpr
-import io.zenoh.jni.pubsub.AdvancedPublisher as JniAdvancedPublisher
-import io.zenoh.jni.pubsub.AdvancedSubscriber as JniAdvancedSubscriber
 import io.zenoh.jni.pubsub.CacheConfig as JniCacheConfig
 import io.zenoh.jni.pubsub.HistoryConfig as JniHistoryConfig
 import io.zenoh.jni.pubsub.MissDetectionConfig as JniMissDetectionConfig
-import io.zenoh.jni.pubsub.Publisher as JniPublisher
 import io.zenoh.jni.pubsub.RecoveryConfig as JniRecoveryConfig
 import io.zenoh.jni.query.Selector as JniSelector
 import io.zenoh.jni.pubsub.RecoveryMode as JniRecoveryMode
 import io.zenoh.jni.pubsub.RepliesConfig as JniRepliesConfig
-import io.zenoh.jni.pubsub.Subscriber as JniSubscriber
-import io.zenoh.jni.query.Querier as JniQuerier
-import io.zenoh.jni.query.Queryable as JniQueryable
 import io.zenoh.jni.session.Session as JniSession
 import io.zenoh.keyexpr.KeyExpr
 import io.zenoh.keyexpr.jniHandle
 import io.zenoh.keyexpr.jniSel
 import io.zenoh.keyexpr.jniStr
 import io.zenoh.bytes.Encoding
-import io.zenoh.bytes.jniHandle
 import io.zenoh.bytes.jniId
 import io.zenoh.bytes.jniSchema
-import io.zenoh.bytes.jniSel
+import io.zenoh.bytes.jniPresent
 import io.zenoh.qos.QoS
 import io.zenoh.bytes.IntoZBytes
 import io.zenoh.bytes.ZBytes
@@ -686,7 +676,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
      */
     fun declareKeyExpr(keyExpr: String): Result<KeyExpr> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall({ JniKeyExpr(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareKeyexpr(keyExpr, onBindingError, onError)
         }
             .map { KeyExpr(keyExpr, it) }
@@ -1122,10 +1112,10 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         reliability: Reliability
     ): Result<Publisher> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall({ JniPublisher(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declarePublisher(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 qos.congestionControl.jni, qos.priority.jni, qos.express, reliability.jni,
                 onBindingError, onError
             )
@@ -1157,10 +1147,10 @@ class Session private constructor(private val config: Config) : AutoCloseable {
                 JniRepliesConfig(it.repliesQoS.priority.jni, it.repliesQoS.congestionControl.jni, it.repliesQoS.express)
             )
         }
-        return zCall({ JniAdvancedPublisher(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareAdvancedPublisher(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 qos.congestionControl.jni, qos.priority.jni, qos.express, reliability.jni,
                 missDetection, publisherDetection, cache,
                 onBindingError, onError
@@ -1195,7 +1185,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             }
             JniRecoveryConfig(mode, null)
         }
-        return zCall({ JniAdvancedSubscriber(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareAdvancedSubscriber(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
                 sampleCallbackOf { callback.run(it) },
@@ -1214,7 +1204,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         receiver: R
     ): Result<Subscriber<R>> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall({ JniSubscriber(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareSubscriber(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
                 sampleCallbackOf { callback.run(it) },
@@ -1233,7 +1223,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         complete: Boolean
     ): Result<Queryable<R>> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall({ JniQueryable(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareQueryable(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
                 complete,
@@ -1254,7 +1244,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
         acceptReplies: ReplyKeyExpr
     ): Result<Querier> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall({ JniQuerier(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             session.declareQuerier(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.cloneHandle(),
                 target.jni, consolidation.jni,
@@ -1282,21 +1272,22 @@ class Session private constructor(private val config: Config) : AutoCloseable {
     ): Result<R> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
         return zCallUnit { onBindingError, onError ->
-            session.get(
-                // `session_get` takes the whole selector by value: the key
-                // expression goes in as an owned handle, and the parameters
-                // ride along inside it rather than as a separate argument.
-                JniSelector(selector.keyExpr.intoJniHandle(), selector.parameters?.toString() ?: ""),
-                timeout.toMillis(),
-                target.jni, consolidation.jni, acceptReplies.jni,
-                qos.congestionControl.jni, qos.priority.jni, qos.express,
-                payload?.into()?.bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
-                attachment?.into()?.bytes,
-                replyCallbackOf { callback.run(it) },
-                { onClose() },
-                onBindingError, onError
-            )
+            // The wrapper consumes the selector key on entry to Rust.
+            // Close our copy if preparing another argument fails first.
+            selector.keyExpr.intoJniHandle().use { key ->
+                session.get(
+                    JniSelector(key, selector.parameters?.toString() ?: ""),
+                    timeout.toMillis(),
+                    target.jni, consolidation.jni, acceptReplies.jni,
+                    qos.congestionControl.jni, qos.priority.jni, qos.express,
+                    payload?.into()?.bytes,
+                    encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
+                    attachment?.into()?.bytes,
+                    replyCallbackOf { callback.run(it) },
+                    { onClose() },
+                    onBindingError, onError
+                )
+            }
         }.map { receiver }
     }
 
@@ -1306,7 +1297,7 @@ class Session private constructor(private val config: Config) : AutoCloseable {
             session.put(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
                 put.payload.bytes,
-                put.encoding.jniSel, put.encoding.jniId, put.encoding.jniSchema, put.encoding.jniHandle,
+                put.encoding.jniPresent, 0, put.encoding.jniId, put.encoding.jniSchema, null,
                 put.qos.congestionControl.jni, put.qos.priority.jni, put.qos.express,
                 put.attachment?.bytes,
                 put.reliability.jni,
@@ -1330,28 +1321,28 @@ class Session private constructor(private val config: Config) : AutoCloseable {
 
     internal fun zid(): Result<ZenohId> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall0({ JniZenohId(ByteArray(0)) }) { session.getZid(it) }
+        return zCall0 { session.getZid(it) }
             .map { ZenohId(it.bytes) }
     }
 
     internal fun getPeersId(): Result<List<ZenohId>> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall0({ emptyList() }) { session.getPeersZid(it) }
+        return zCall0 { session.getPeersZid(it) }
             .map { ids -> ids.map { ZenohId(it.bytes) } }
     }
 
     internal fun getRoutersId(): Result<List<ZenohId>> {
         val session = jniSession ?: return Result.failure(sessionClosedException)
-        return zCall0({ emptyList() }) { session.getRoutersZid(it) }
+        return zCall0 { session.getRoutersZid(it) }
             .map { ids -> ids.map { ZenohId(it.bytes) } }
     }
 
     /** Launches the session through the jni session, returning the [Session] on success. */
     private fun launch(): Result<Session> {
         // `open` consumes its config; clone so the user's [Config] stays reusable.
-        val cloned = zCall0({ JniConfig(0L) }) { config.jniConfig.newClone(it) }
+        val cloned = zCall0 { config.jniConfig.newClone(it) }
             .getOrElse { return Result.failure(it) }
-        return zCall({ JniSession(0L) }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             JniSession.open(cloned, onBindingError, onError)
         }
             .map {

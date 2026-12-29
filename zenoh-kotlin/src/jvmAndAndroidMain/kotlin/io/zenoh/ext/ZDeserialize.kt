@@ -85,4 +85,4 @@ inline fun <reified T : Any> zDeserialize(zbytes: ZBytes): Result<T> =
  */
 @PublishedApi
 internal fun zDeserializeImpl(zbytes: ZBytes, type: KType): Result<Any> =
-    zCall0<Any>({ Unit }) { SerializationCodec.deserialize(zbytes.toBytes(), serdeTypeOf(type), it) }
+    zCall0<Any> { SerializationCodec.deserialize(zbytes.toBytes(), serdeTypeOf(type), it) }

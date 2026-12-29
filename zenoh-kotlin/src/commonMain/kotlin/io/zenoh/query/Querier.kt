@@ -18,10 +18,9 @@ import io.zenoh.annotations.Unstable
 import io.zenoh.bytes.Encoding
 import io.zenoh.bytes.IntoZBytes
 import io.zenoh.bytes.ZBytes
-import io.zenoh.bytes.jniHandle
 import io.zenoh.bytes.jniId
 import io.zenoh.bytes.jniSchema
-import io.zenoh.bytes.jniSel
+import io.zenoh.bytes.jniPresent
 import io.zenoh.exceptions.ZError
 import io.zenoh.exceptions.zCallUnit
 import io.zenoh.handlers.Callback
@@ -192,7 +191,7 @@ class Querier internal constructor(val keyExpr: KeyExpr, val qos: QoS, private v
             q.get(
                 parameters?.toString(),
                 payload?.into()?.bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 attachment?.into()?.bytes,
                 replyCallbackOf { callback.run(it) },
                 { onClose() },

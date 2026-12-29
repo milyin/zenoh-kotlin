@@ -20,10 +20,9 @@ import io.zenoh.exceptions.zCallUnit
 import io.zenoh.jni.pubsub.Publisher as JniPublisher
 import io.zenoh.keyexpr.KeyExpr
 import io.zenoh.bytes.Encoding
-import io.zenoh.bytes.jniHandle
 import io.zenoh.bytes.jniId
 import io.zenoh.bytes.jniSchema
-import io.zenoh.bytes.jniSel
+import io.zenoh.bytes.jniPresent
 import io.zenoh.qos.QoS
 import io.zenoh.bytes.IntoZBytes
 import io.zenoh.bytes.ZBytes
@@ -90,11 +89,11 @@ class Publisher internal constructor(
         val p = jniPublisher ?: return InvalidPublisherResult
         // When no per-put encoding override is given, the publisher's default
         // encoding — set NATIVELY at declare time — applies, so no encoding
-        // data crosses (the selector arm is "absent", -1).
+        // override is present in the generated call.
         return zCallUnit { onBindingError, onError ->
             p.put(
                 payload.into().bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 attachment?.into()?.bytes,
                 onBindingError, onError
             )

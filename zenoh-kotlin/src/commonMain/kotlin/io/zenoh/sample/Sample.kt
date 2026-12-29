@@ -51,8 +51,8 @@ data class Sample(
     companion object {
         /**
          * Builds a [Sample] from the decomposed leaves delivered by a generated
-         * callback in one JNI crossing. The payload/attachment arrive as owned
-         * native handles whose bytes are read lazily (see [ZBytes]). The
+         * callback in one JNI crossing. The payload/attachment are copied
+         * while the callback still owns both native buffers. The
          * trailing `reliability` / `source*` leaves are part of the generated
          * decomposition but are not surfaced on the public [Sample] type.
          */
@@ -72,7 +72,7 @@ data class Sample(
             sourceInfo: io.zenoh.jni.sample.SourceInfo?,
         ): Sample = Sample(
             KeyExpr(keStr),
-            ZBytes.fromHandle(payloadH),
+            ZBytes.copyFrom(payloadH),
             // A schema is raw bytes on the wire and zenoh does not require it
             // to be UTF-8; this SDK's Encoding carries a String, so a schema
             // that is not valid UTF-8 decodes lossily rather than throwing on
@@ -81,7 +81,7 @@ data class Sample(
             SampleKind.fromInt(kindInt),
             timestamp?.let { Timestamp.fromJni(it) },
             QoS(CongestionControl.fromInt(ccInt), Priority.fromInt(prioInt), express),
-            attachH?.let { ZBytes.fromHandle(it) }
+            attachH?.let { ZBytes.copyFrom(it) }
         )
     }
 }
