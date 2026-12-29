@@ -21,7 +21,7 @@ Check the website [zenoh.io](http://zenoh.io) and the [roadmap](https://github.c
 
 This repository provides a Kotlin binding based on the main [Zenoh implementation written in Rust](https://github.com/eclipse-zenoh/zenoh).
 
-The code relies on a native library written in Rust, communicating with the Kotlin layer through the Java Native Interface (JNI). That library is not built in this repository: it is generated and published separately as [zenoh-flat-jni](https://github.com/eclipse-zenoh/zenoh-flat-jni) and consumed here as an ordinary Maven dependency.
+The code relies on a native library written in Rust, communicating with the Kotlin layer through the Java Native Interface (JNI). Upstream releases use [zenoh-flat-jni](https://github.com/eclipse-zenoh/zenoh-flat-jni) from Maven. To run this fork's [examples](examples/README.md), [build JNI from source](#where-the-native-library-comes-from).
 
 ## <img src="doc_icon.png" alt="Zenoh" height="70"> Documentation
 
@@ -244,15 +244,14 @@ for this fork. To test the same selection as CI, run
 
 ## Logging
 
-Rust logs are propagated when setting the `RUST_LOG` environment variable.
-
-For instance running the ZPub test as follows:
+To run the [publisher example](examples/README.md#zpub) with debug logging,
+set `RUST_LOG` and select the pinned JNI build from the repository root:
 
 ```bash
-RUST_LOG=debug gradle ZPub
+RUST_LOG=debug ./gradlew ZPub -PuseLocalJni=true -Prelease=true
 ```
 
-causes the logs to appear in standard output.
+Press Ctrl+C to stop the publisher.
 
 The log levels are the ones from Rust, typically `trace`, `info`, `debug`, `error` and `warn` (though other log filtering options are available, see <https://docs.rs/env_logger/latest/env_logger/#enabling-logging>).
 
