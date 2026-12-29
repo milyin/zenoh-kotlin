@@ -24,7 +24,7 @@ rootProject.name = "zenoh-kotlin"
 include(":zenoh-kotlin")
 include(":examples")
 
-// zenoh-flat-jni (https://github.com/eclipse-zenoh/zenoh-flat-jni) is consumed as
+// zenoh-flat-jni (https://github.com/milyin/zenoh-flat-jni) is consumed as
 // an ordinary Maven artifact: org.eclipse.zenoh:zenoh-flat-jni:$zenohFlatJniVersion.
 //
 // A build can be pointed at its *source* instead, through a composite build.
@@ -42,7 +42,7 @@ include(":examples")
 //
 // A `path = "…"` in Cargo.toml is honoured with or without the property - it is
 // a deliberate local edit, and Cargo would honour it too.
-val flatJniRepository = "https://github.com/eclipse-zenoh/zenoh-flat-jni.git"
+val flatJniRepository = "https://github.com/milyin/zenoh-flat-jni.git"
 
 fun run(command: String, dir: File, vararg args: String): String {
     val process = ProcessBuilder(listOf(command, *args))
@@ -116,7 +116,7 @@ if (flatJniSource != null) {
     check(File(flatJniSource, "settings.gradle.kts").isFile) {
         "$flatJniSource is not a zenoh-flat-jni checkout"
     }
-    includeBuild(flatJniSource)
+    includeBuild(flatJniSource) { name = "zenoh-flat-jni" }
 }
 
 plugins {

@@ -28,19 +28,19 @@ import io.zenoh.query.ReplyKeyExpr
  */
 
 internal val CongestionControl.jni: io.zenoh.jni.qos.CongestionControl
-    get() = io.zenoh.jni.qos.CongestionControl.fromInt(value)
+    get() = io.zenoh.jni.qos.CongestionControl.fromWire(value)
 
 internal val Priority.jni: io.zenoh.jni.qos.Priority
-    get() = io.zenoh.jni.qos.Priority.fromInt(value)
+    get() = io.zenoh.jni.qos.Priority.fromWire(value)
 
 internal val Reliability.jni: io.zenoh.jni.qos.Reliability
-    get() = io.zenoh.jni.qos.Reliability.fromInt(value)
+    get() = io.zenoh.jni.qos.Reliability.fromWire(value)
 
 internal val QueryTarget.jni: io.zenoh.jni.query.QueryTarget
-    get() = io.zenoh.jni.query.QueryTarget.fromInt(value)
+    get() = io.zenoh.jni.query.QueryTarget.fromWire(value)
 
 internal val ConsolidationMode.jni: io.zenoh.jni.query.ConsolidationMode
-    get() = io.zenoh.jni.query.ConsolidationMode.fromInt(value)
+    get() = io.zenoh.jni.query.ConsolidationMode.fromWire(value)
 
 internal val ReplyKeyExpr.jni: io.zenoh.jni.query.ReplyKeyExpr
-    get() = io.zenoh.jni.query.ReplyKeyExpr.fromInt(value)
+    get() = io.zenoh.jni.query.ReplyKeyExpr.fromWire(value)

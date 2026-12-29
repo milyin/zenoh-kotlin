@@ -17,16 +17,17 @@ package io.zenoh.query
 import io.zenoh.ZenohType
 import io.zenoh.exceptions.ZError
 import io.zenoh.exceptions.zCallUnit
+import io.zenoh.jni.ErrorHandler
+import io.zenoh.jni.JniErrorHandler
 import io.zenoh.jni.query.Query as JniQuery
 import io.zenoh.keyexpr.KeyExpr
 import io.zenoh.keyexpr.jniHandle
 import io.zenoh.keyexpr.jniSel
 import io.zenoh.keyexpr.jniStr
 import io.zenoh.bytes.Encoding
-import io.zenoh.bytes.jniHandle
 import io.zenoh.bytes.jniId
 import io.zenoh.bytes.jniSchema
-import io.zenoh.bytes.jniSel
+import io.zenoh.bytes.jniPresent
 import io.zenoh.qos.QoS
 import io.zenoh.qos.ReplyQoS
 import io.zenoh.bytes.IntoZBytes
@@ -80,24 +81,17 @@ class Query internal constructor(
         timestamp: Timestamp? = null,
         attachment: IntoZBytes? = null
     ): Result<Unit> {
-        val q = jniQuery ?: return Result.failure(ZError("Query is invalid"))
-        val result = zCallUnit { onBindingError, onError ->
+        return sendReply { q, onBindingError, onError ->
             q.replySuccess(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
                 payload.into().bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 timestamp?.toJni(),
                 attachment?.into()?.bytes,
                 qos.express,
                 onBindingError, onError
             )
         }
-        // Single-reply model: dropping the native query finalizes the reply
-        // stream so the querier's get completes. Safe whether the query came
-        // straight from the callback or was carried across a channel.
-        q.close()
-        jniQuery = null
-        return result
     }
 
     fun reply(
@@ -147,17 +141,13 @@ class Query internal constructor(
      * @param encoding The encoding of the [error].
      */
     fun replyErr(error: IntoZBytes, encoding: Encoding = Encoding.default()): Result<Unit> {
-        val q = jniQuery ?: return Result.failure(ZError("Query is invalid"))
-        val result = zCallUnit { onBindingError, onError ->
+        return sendReply { q, onBindingError, onError ->
             q.replyError(
                 error.into().bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 onBindingError, onError
             )
         }
-        q.close()
-        jniQuery = null
-        return result
     }
 
 
@@ -182,8 +172,7 @@ class Query internal constructor(
         timestamp: Timestamp? = null,
         attachment: IntoZBytes? = null
     ): Result<Unit> {
-        val q = jniQuery ?: return Result.failure(ZError("Query is invalid"))
-        val result = zCallUnit { onBindingError, onError ->
+        return sendReply { q, onBindingError, onError ->
             q.replyDelete(
                 keyExpr.jniSel, keyExpr.jniStr, keyExpr.jniHandle,
                 timestamp?.toJni(),
@@ -192,9 +181,6 @@ class Query internal constructor(
                 onBindingError, onError
             )
         }
-        q.close()
-        jniQuery = null
-        return result
     }
 
     fun replyDel(
@@ -230,11 +216,21 @@ class Query internal constructor(
         attachment: String,
     ): Result<Unit> = replyDel(keyExpr, ReplyQoS(express = qos.express), timestamp, ZBytes.from(attachment))
 
+    // Claim the single reply before calling user conversions. Even a failed
+    // conversion must drop the owner so the remote get can finish.
+    private fun takeQuery(): JniQuery? = synchronized(this) {
+        jniQuery.also { jniQuery = null }
+    }
+
+    private inline fun sendReply(
+        send: (JniQuery, JniErrorHandler<Unit>, ErrorHandler<Unit>) -> Unit
+    ): Result<Unit> = zCallUnit { bindingError, error ->
+        val query = takeQuery() ?: throw ZError("Query is invalid")
+        query.use { send(it, bindingError, error) }
+    }
+
     override fun close() {
-        jniQuery?.apply {
-            this.close()
-            jniQuery = null
-        }
+        takeQuery()?.close()
     }
 
     companion object {
@@ -263,11 +259,11 @@ class Query internal constructor(
             return Query(
                 ke,
                 selector,
-                payloadH?.let { ZBytes.fromHandle(it) },
+                payloadH?.let { ZBytes.copyFrom(it) },
                 // Raw bytes on the wire; decoded lossily since this SDK's
                 // Encoding carries a String (see Sample.fromParts).
                 encId?.let { Encoding(it, schema = encSchema?.toString(Charsets.UTF_8)) },
-                attachH?.let { ZBytes.fromHandle(it) },
+                attachH?.let { ZBytes.copyFrom(it) },
                 zq,
                 ReplyKeyExpr.fromInt(acceptsRepliesInt)
             )

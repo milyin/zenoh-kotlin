@@ -135,43 +135,36 @@ and in case of targetting Android you'll also need:
 
 ## Where the native library comes from
 
-Three ways to build. Pick by what you are doing:
-
-| I want to… | build with | Rust needed |
-| --- | --- | --- |
-| just build or use the SDK | `./gradlew build` | no |
-| build the bindings from source too | `./gradlew build -PuseLocalJni=true` | yes |
-| build against my own checkout | `./gradlew build -PlocalJniDir=../zenoh-flat-jni` | yes |
-
-**The default** downloads `org.eclipse.zenoh:zenoh-flat-jni` with the native
-library already inside it. Nothing is compiled from Rust and no toolchain is
-needed. On `main` that is `1.9.0-kotlin-SNAPSHOT`, published from this repository
-alongside the SDK snapshot ([CI.md](CI.md#what-publishing-uses)); a release
-names a zenoh-flat-jni release on Maven Central. Either way it is one coordinate
-in `gradle.properties`, and if it has not been published yet the other two rows
-build without it.
-
-**`-PuseLocalJni=true`** builds the bindings from source, as `Cargo.toml`
-says — the usual Rust arrangement, and the one CI uses. A `git` dependency there
-means the exact commit recorded in `Cargo.lock` (resolved on the spot if there is
-no lockfile yet); a `path` means that directory. So
+For the development bindings in this fork, use **one of the source builds**.
+The public Kotlin calls stay the same. For example, a queryable can queue a
+query and later call `query.reply(query.keyExpr, "ok").getOrThrow()`. Close
+a queued query if you skip the reply. Payloads and attachments remain
+readable after the callback returns and after closing the query.
 
 ```bash
-./gradlew jvmTest -PuseLocalJni=true
+./gradlew jvmTest -PuseLocalJni=true -Prelease=true
 ```
 
-reproduces a CI run exactly. See [CI.md](CI.md) for how that commit is chosen and
-kept current.
+This fetches [the pinned JNI source](https://github.com/milyin/zenoh-flat-jni/commit/45337dac1f577f72486d9cf09789dae2a26862ea)
+into `.zenoh-flat-jni` and uses its generated Kotlin code and native library
+together. Gradle drives Cargo, so install the pinned Rust toolchain with
+[rustup](https://rustup.rs). The `release` flag selects the optimized native
+profile. See [CI.md](CI.md#the-pin) for pin maintenance.
 
-**`-PlocalJniDir=<path>`** points straight at a checkout, no `Cargo.toml` involved.
-Use it to try a branch or a scratch copy without editing anything.
+To use your own checkout, select the same revision there and run
 
-Both source options need a Rust toolchain ([rustup.rs](https://rustup.rs));
-Gradle drives cargo for you. To work further down the stack — on `zenoh-flat` or
-`zenoh` themselves — edit inside your `zenoh-flat-jni` checkout, whose own
-`Cargo.toml` points at them the same way.
+```bash
+./gradlew jvmTest -PlocalJniDir=../zenoh-flat-jni -Prelease=true
+```
 
-Releases always use the first option; see [PUBLISHING.md](PUBLISHING.md).
+This directory overrides both the manifest and lock. Local edits apply.
+
+**Without either property**, Gradle still requests the Maven dependency
+`org.eclipse.zenoh:zenoh-flat-jni:1.10.2-kotlin-SNAPSHOT` from
+[gradle.properties](gradle.properties). That snapshot predates the new
+callbacks and cannot compile this port. No new artifact is published here.
+
+Upstream releases use Maven artifacts, as described in [PUBLISHING.md](PUBLISHING.md).
 
 ## <img src="jvm.png" alt="JVM" height="50"> JVM
 
@@ -242,23 +235,12 @@ gradle dokkaGenerate
 
 ## Running the tests
 
-```bash
-gradle jvmTest
-```
-
-By default this resolves `zenoh-flat-jni` from Maven Central, so no Rust
-toolchain is involved. The two source options from
-[Where the native library comes from](#where-the-native-library-comes-from)
-apply here as well, and both compile the native library, so both need a Rust
-toolchain (see [rustup.rs](https://rustup.rs)):
+Use [the pinned or explicit source build](#where-the-native-library-comes-from)
+for this fork. To test the same selection as CI, run
 
 ```bash
-gradle jvmTest -PuseLocalJni=true                    # the pinned commit — what CI runs
-gradle jvmTest -PlocalJniDir=../zenoh-flat-jni       # your own checkout
+./gradlew jvmTest -PuseLocalJni=true
 ```
-
-Use the second when you are changing both repositories together — the first
-tests the commit `Cargo.lock` pins, not your working tree.
 
 ## Logging
 

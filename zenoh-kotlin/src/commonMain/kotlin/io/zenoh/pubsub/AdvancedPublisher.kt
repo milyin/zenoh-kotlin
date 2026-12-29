@@ -20,10 +20,9 @@ import io.zenoh.exceptions.zCall
 import io.zenoh.exceptions.zCallUnit
 import io.zenoh.keyexpr.KeyExpr
 import io.zenoh.bytes.Encoding
-import io.zenoh.bytes.jniHandle
 import io.zenoh.bytes.jniId
 import io.zenoh.bytes.jniSchema
-import io.zenoh.bytes.jniSel
+import io.zenoh.bytes.jniPresent
 import io.zenoh.qos.QoS
 import io.zenoh.bytes.IntoZBytes
 import io.zenoh.bytes.ZBytes
@@ -33,7 +32,6 @@ import io.zenoh.handlers.MatchingHandler
 import io.zenoh.jni.VoidCallback
 import io.zenoh.jni.boolCallback
 import io.zenoh.jni.pubsub.AdvancedPublisher as JniAdvancedPublisher
-import io.zenoh.jni.pubsub.MatchingListener as JniMatchingListener
 import io.zenoh.session.SessionDeclaration
 import kotlinx.coroutines.channels.Channel
 
@@ -158,7 +156,7 @@ class AdvancedPublisher internal constructor(
                 p.declareBackgroundMatchingListener(jniCallback, jniOnClose, onBindingError, onError)
             }.map { MatchingListener(null) }
         } else {
-            zCall({ JniMatchingListener(0L) }) { onBindingError, onError ->
+            zCall { onBindingError, onError ->
                 p.declareMatchingListener(jniCallback, jniOnClose, onBindingError, onError)
             }.map { MatchingListener(it) }
         }
@@ -171,7 +169,7 @@ class AdvancedPublisher internal constructor(
      */
     fun getMatchingStatus(): Result<Boolean> {
         val p = jniAdvancedPublisher ?: return invalidPublisherResult()
-        return zCall({ false }) { onBindingError, onError ->
+        return zCall { onBindingError, onError ->
             p.matchingStatus(onBindingError, onError)
         }
     }
@@ -182,7 +180,7 @@ class AdvancedPublisher internal constructor(
         return zCallUnit { onBindingError, onError ->
             p.put(
                 payload.into().bytes,
-                encoding.jniSel, encoding.jniId, encoding.jniSchema, encoding.jniHandle,
+                encoding.jniPresent, 0, encoding.jniId, encoding.jniSchema, null,
                 attachment?.into()?.bytes,
                 onBindingError, onError
             )

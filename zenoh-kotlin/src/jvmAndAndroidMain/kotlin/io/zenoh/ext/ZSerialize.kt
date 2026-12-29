@@ -85,5 +85,5 @@ inline fun <reified T : Any> zSerialize(t: T): Result<ZBytes> = zSerializeImpl(t
  */
 @PublishedApi
 internal fun zSerializeImpl(t: Any, type: KType): Result<ZBytes> =
-    zCall0({ ByteArray(0) }) { SerializationCodec.serialize(t, serdeTypeOf(type), it) }
+    zCall0 { SerializationCodec.serialize(t, serdeTypeOf(type), it) }
         .map { ZBytes.from(it) }
